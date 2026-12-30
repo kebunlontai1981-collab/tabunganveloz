@@ -1,0 +1,87 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Celengan Veloz</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b3b45">
+<style>
+:root{--bg:#eef3f3;--card:#fff;--ink:#0f2b31;--mute:#62787d;--brand:#0b3b45;--gold:#ffc43d;--in:#0f8a5f;--out:#c93c4a;color-scheme:light}
+[data-t=dark]{--bg:#071c21;--card:#102d35;--ink:#eaf4f3;--mute:#93adb2;--in:#4fd6a3;--out:#ff8c94;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:0 14px 100px}
+header{background:linear-gradient(160deg,#0b3b45,#116573);color:#fff;margin:0 -14px;padding:22px 20px;border-radius:0 0 28px 28px}
+#saldo{font-size:2.4rem;font-weight:800}.road{height:52px;margin:8px 16px;border-bottom:4px dashed var(--gold);position:relative}
+#car{position:absolute;bottom:0;font-size:32px;transform:translateX(-50%) scaleX(-1);transition:left .6s}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-top:14px}h2{font-size:1rem;margin:0 0 8px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}b.n{display:block;font-size:1.15rem}small{color:var(--mute);display:block}header small{color:#cfe6e8}
+.bar{height:9px;background:#8883;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid #8886;border-radius:12px;padding:11px;width:100%;margin-top:8px}
+button{cursor:pointer;font-weight:700}.go{background:var(--gold);border:0;color:#0f2b31}
+.item{display:flex;gap:10px;align-items:center;text-align:left;border:0;border-bottom:1px solid #8883;border-radius:0;padding:10px 0;font-weight:400}.item span{flex:1}
+.in{color:var(--in)}.out{color:var(--out)}
+.chart{display:flex;align-items:flex-end;gap:6px;height:110px}.chart div{flex:1;text-align:center;font-size:11px;color:var(--mute)}.chart i{display:block;background:#1a8797;border-radius:5px 5px 0 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:4px 6px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px #0002}
+nav button{border:0;font-size:12px;padding:8px 0}nav .on{background:var(--gold);color:#0f2b31}[hidden]{display:none!important}
+</style></head><body><main>
+<header><small>Celengan Veloz</small><div id="saldo"></div><div id="info"></div><div class="road"><span id="car">🚗</span></div><small id="estimasi"></small></header>
+
+<div data-p="home"><div class="card g"><div><small>Keluar hari ini</small><b class="n out" id="hari"></b></div><div><small>Sisa jatah hari ini</small><b class="n" id="sisa"></b></div><div><small>Masuk bulan ini</small><b class="n in" id="masuk"></b></div><div><small>Keluar bulan ini</small><b class="n out" id="keluar"></b></div></div>
+<div class="card"><h2>Pengeluaran 7 hari</h2><div class="chart" id="chart"></div></div>
+<div class="card"><h2>Terakhir dicatat</h2><div id="baru"></div></div></div>
+
+<div data-p="add" hidden><form class="card" id="f"><h2 id="judul">Catatan baru</h2>
+<div class="g"><select id="jenis"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select><select id="kat"></select></div>
+<input id="jml" inputmode="numeric" placeholder="Jumlah (Rp)" required><div class="g" id="cepat"></div><input id="tgl" type="date" required><input id="ket" placeholder="Catatan, misalnya: makan siang">
+<button class="go">Simpan</button><button type="button" id="hapus" hidden>Hapus catatan</button></form></div>
+
+<div data-p="list" hidden><div class="card"><input id="bulan" type="month" aria-label="Bulan"><input id="cari" placeholder="Cari kategori atau catatan"><div id="list"></div></div>
+<div class="card"><h2>Pengeluaran per kategori</h2><div id="perkat"></div></div></div>
+
+<div data-p="set" hidden><div class="card"><label>Target Veloz (Rp)<input id="target" inputmode="numeric"></label><label>Batas pengeluaran per hari (Rp)<input id="limit" inputmode="numeric"></label><button id="tema">Ganti mode terang / gelap</button></div>
+<div class="card"><h2>Data</h2><button id="ekspor">Unduh cadangan</button><button id="csv">Unduh untuk Excel (CSV)</button><label><small>Pulihkan dari cadangan</small><input id="impor" type="file" accept=".json"></label><small id="pesan"></small></div></div>
+</main>
+<nav><button data-go="home">🏠<br>Beranda</button><button data-go="add">➕<br>Catat</button><button data-go="list">📋<br>Riwayat</button><button data-go="set">⚙️<br>Atur</button></nav>
+<script>
+const $=id=>document.getElementById(id),all=s=>document.querySelectorAll(s),rp=n=>(n<0?'-':'')+'Rp '+Math.abs(Math.round(n)).toLocaleString('id-ID'),angka=s=>+String(s).replace(/\D/g,'');
+const KAT={out:['🍚 Makan','⛽ Transport','💡 Tagihan','🛒 Belanja','🎮 Hiburan','💊 Kesehatan','📦 Lainnya'],in:['💼 Gaji','🏪 Usaha','🎁 Bonus','🏦 Saldo awal','📦 Lainnya']};
+let data={target:4e8,limit:100000,tema:'light',tx:[]},edit=null;
+try{data={...data,...JSON.parse(localStorage.getItem('veloz'))}}catch(e){}
+const iso=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const sum=(a,j)=>a.reduce((s,t)=>s+(t.jenis==j?t.jml:0),0),awalan=t=>t.kat.includes('Saldo awal');
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function baris(t){const b=el('button','','item'),s=el('span',t.kat);s.append(el('small',t.tgl+(t.ket?', '+t.ket:'')));b.append(s,el('b',(t.jenis=='in'?'+':'-')+rp(t.jml),t.jenis));b.onclick=()=>isi(t);return b}
+function tampil(el_,arr){el_.replaceChildren(...(arr.length?arr.map(baris):[el('small','Belum ada catatan.')]))}
+function simpan(){try{localStorage.setItem('veloz',JSON.stringify(data))}catch(e){alert('Data gagal disimpan di HP ini.')}render()}
+function go(p){all('[data-p]').forEach(e=>e.hidden=e.dataset.p!=p);all('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go==p));scrollTo(0,0)}
+function isiKat(){$('kat').replaceChildren(...KAT[$('jenis').value].map(k=>new Option(k)))}
+function isi(t){edit=t;$('judul').textContent=t?'Ubah catatan':'Catatan baru';$('hapus').hidden=!t;$('hapus').textContent='Hapus catatan';
+$('jenis').value=t?t.jenis:'out';isiKat();if(t&&!KAT[t.jenis].includes(t.kat))$('kat').add(new Option(t.kat));if(t)$('kat').value=t.kat;
+$('jml').value=t?t.jml.toLocaleString('id-ID'):'';$('tgl').value=t?t.tgl:iso();$('ket').value=t?t.ket:'';go('add')}
+function render(){
+document.documentElement.dataset.t=data.tema;
+const tx=[...data.tx].sort((a,b)=>b.tgl.localeCompare(a.tgl)),s=sum(tx,'in')-sum(tx,'out'),pct=Math.max(0,Math.min(100,s/data.target*100));
+$('saldo').textContent=rp(s);$('info').textContent=pct.toFixed(1)+'% menuju '+rp(data.target);$('car').style.left=pct+'%';
+const rutin=tx.filter(t=>!awalan(t)),first=rutin.length?rutin[rutin.length-1].tgl:iso(),bln=Math.max(1,(Date.now()-new Date(first))/2629800000),rata=(sum(rutin,'in')-sum(rutin,'out'))/bln;
+$('estimasi').textContent=s>=data.target?'Target tercapai! Saatnya beli Veloz.':rata>0?'Perkiraan '+Math.ceil((data.target-s)/rata)+' bulan lagi ('+rp(rata)+'/bulan)':'Kurang '+rp(data.target-s);
+const h=sum(tx.filter(t=>t.tgl==iso()),'out'),m=tx.filter(t=>t.tgl.startsWith(iso().slice(0,7))&&!awalan(t));
+$('hari').textContent=rp(h);$('sisa').textContent=rp(data.limit-h);$('sisa').className='n '+(h>data.limit?'out':'in');$('masuk').textContent=rp(sum(m,'in'));$('keluar').textContent=rp(sum(m,'out'));
+const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return[d,sum(tx.filter(t=>t.tgl==iso(d)),'out')]}),max=Math.max(1,...days.map(d=>d[1]));
+$('chart').replaceChildren(...days.map(([d,v])=>{const c=el('div',''),i=el('i','');i.style.height=v/max*80+'px';i.title=rp(v);c.append(i,d.toLocaleDateString('id-ID',{weekday:'short'}));return c}));
+tampil($('baru'),tx.slice(0,5));
+const q=$('cari').value.toLowerCase(),bl=tx.filter(t=>t.tgl.startsWith($('bulan').value));
+tampil($('list'),bl.filter(t=>(t.kat+' '+t.ket).toLowerCase().includes(q)));
+const out=bl.filter(t=>t.jenis=='out'),tot=sum(out,'out'),k={};out.forEach(t=>k[t.kat]=(k[t.kat]||0)+t.jml);
+$('perkat').replaceChildren(...(tot?Object.entries(k).sort((a,b)=>b[1]-a[1]).map(([n,v])=>{const w=el('div',n+': '+rp(v)),b=el('div','','bar'),i=el('i','');i.style.width=v/tot*100+'%';b.append(i);w.append(b);return w}):[el('small','Belum ada pengeluaran.')]));
+$('target').value=data.target.toLocaleString('id-ID');$('limit').value=data.limit.toLocaleString('id-ID')}
+all('nav button').forEach(b=>b.onclick=()=>b.dataset.go=='add'?isi(null):go(b.dataset.go));
+$('jenis').onchange=isiKat;$('bulan').onchange=$('cari').oninput=render;
+for(const id of['jml','target','limit'])$(id).addEventListener('input',e=>{const v=angka(e.target.value);e.target.value=v?v.toLocaleString('id-ID'):''});
+$('target').onchange=e=>{data.target=angka(e.target.value)||4e8;simpan()};$('limit').onchange=e=>{data.limit=angka(e.target.value);simpan()};
+for(const n of[10000,20000,50000,100000]){const b=el('button','+'+n/1000+'rb');b.type='button';b.onclick=()=>$('jml').value=(angka($('jml').value)+n).toLocaleString('id-ID');$('cepat').append(b)}
+$('f').onsubmit=e=>{e.preventDefault();const jml=angka($('jml').value);if(!jml)return;const t={jenis:$('jenis').value,kat:$('kat').value,jml,tgl:$('tgl').value,ket:$('ket').value.trim()};
+if(edit)data.tx[data.tx.indexOf(edit)]=t;else data.tx.push(t);edit=null;$('bulan').value=t.tgl.slice(0,7);simpan();go('home')};
+$('hapus').onclick=e=>{if(e.target.textContent!='Yakin hapus?'){e.target.textContent='Yakin hapus?';return}data.tx=data.tx.filter(t=>t!==edit);edit=null;simpan();go('home')};
+$('tema').onclick=()=>{data.tema=data.tema=='dark'?'light':'dark';simpan()};
+function unduh(isi_,nama,type){const a=el('a','');a.href=URL.createObjectURL(new Blob([isi_],{type}));a.download=nama;a.click()}
+$('ekspor').onclick=()=>unduh(JSON.stringify(data),'cadangan-veloz-'+iso()+'.json','application/json');
+$('csv').onclick=()=>unduh('\ufeff'+[['Tanggal','Jenis','Kategori','Jumlah','Catatan'],...data.tx.map(t=>[t.tgl,t.jenis=='in'?'Masuk':'Keluar',t.kat,t.jml,t.ket])].map(r=>r.map(v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"').join(';')).join('\n'),'keuangan-'+iso()+'.csv','text/csv');
+$('impor').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!(d.target>0)||!d.tx.every(t=>KAT[t.jenis]&&t.jml>0&&typeof t.tgl=='string'&&typeof t.kat=='string'))throw 0;data={...data,...d};simpan();$('pesan').textContent='Data berhasil dipulihkan.'}catch(x){$('pesan').textContent='File ini bukan cadangan yang benar.'}};
+$('bulan').value=iso().slice(0,7);isiKat();render();go('home');
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
